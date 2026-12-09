@@ -127,53 +127,19 @@
 - Если заявку нельзя обработать автоматически, она отправляется на ручную проверку, а клиент видит соответствующий статус
 
 ## С1 1 вариант. Синхронная обработка заявки
+<img width="468" height="161" alt="image" src="https://github.com/user-attachments/assets/6508f839-7347-4e8b-aacb-af49c0c44f58" />
 
-```mermaid
-flowchart LR
-    C[Клиент] -->|Заполняет анкету и получает результат| A[Мобильное приложение]
-    A -->|Отправляет заявку и ожидает результат| S[Система предварительного кредитного решения]
-    S -->|Предварительное решение| A
-    S -->|Проверяет кредитную историю| B[БКИ]
-    S -->|Проверяет занятость| E[Проверка занятости]
-    S -->|Получает результат скоринга| R[Скоринг]
-    S -->|Передает спорные заявки| O[Back-office]
-    U[Оператор] -->|Проверяет заявки вручную| O
-```
 
 ## С1 2 вариант. Асинхронная обработка заявки
 
-```mermaid
-flowchart LR
-    C[Клиент] -->|Заполняет анкету и смотрит статус| A[Мобильное приложение]
-    A -->|Отправляет заявку и позже запрашивает статус| S[Система предварительного кредитного решения]
-    S -->|Подтверждает прием и возвращает статус| A
-    S -->|Проверяет кредитную историю| B[БКИ]
-    S -->|Проверяет занятость| E[Проверка занятости]
-    S -->|Получает результат скоринга| R[Скоринг]
-    S -->|Передает спорные заявки| O[Back-office]
-    U[Оператор] -->|Проверяет заявки вручную| O
-```
+<img width="468" height="154" alt="image" src="https://github.com/user-attachments/assets/6c98be7d-c800-4742-959c-0af15ab3932c" />
 
 Главное отличие в том, что 1 вариант предполагает получение решения в рамках одного запроса, а 2 позволяет обрабатывать заявку независимо от действий клиента
 
 ## С2 1 вариант. Синхронный монолит
 
-```mermaid
-flowchart LR
-    C[Клиент] -->|Заполняет анкету| A[Мобильное приложение]
-    subgraph S[Система предварительного кредитного решения]
-        M[Монолитный backend]
-        D[(База данных)]
-        M <-->|Сохраняет и читает заявки, статусы и результаты проверок| D
-    end
-    A -->|Отправляет заявку и получает решение - синхронный API| M
-    
-    M -->|Проверяет кредитную историю - API| B[БКИ]
-    M -->|Проверяет занятость - API| E[Проверка занятости]
-    M -->|Получает результат скоринга - API| R[Скоринг]
-    M -->|Передает спорные заявки - API| O[Back-office]
-    U[Оператор] -->|Проверяет заявки вручную| O
-```
+<img width="601" height="295" alt="image" src="https://github.com/user-attachments/assets/a5c41eb9-5f9a-4d53-8932-edc88061330d" />
+
 
 ## С2 2 вариант. Монолит с фоновой обработкой заявки
 
@@ -181,22 +147,8 @@ flowchart LR
 
 Во 2 заявка сначала сохраняется в базе, а проверки выполняются в фоновом режиме. При этом клиент может отслеживать статус заявки и получить результат позже. 2 вариант удобнее при задержках внешних систем, но сложнее в реализации
 
-```mermaid
-flowchart LR
-    C[Клиент] -->|Заполняет анкету и смотрит статус| A[Мобильное приложение]
-    subgraph S[Система предварительного кредитного решения]
-        M[Монолитный backend с фоновой обработкой]
-        D[(База данных)]
-        M <-->|Сохраняет заявки, задания и результаты| D
-    end
-    A -->|Отправляет заявку и запрашивает статус API| M
-    M -->|Подтверждает прием и возвращает статус| A
-    M -->|Проверяет кредитную историю - API в фоне| B[БКИ]
-    M -->|Проверяет занятость - API в фоне| E[Проверка занятости]
-    M -->|Получает результат скоринга - API в фоне| R[Скоринг]
-    M -->|Передает спорные заявки - API| O[Back-office]
-    U[Оператор] -->|Проверяет заявки вручную| O
-```
+<img width="614" height="299" alt="image" src="https://github.com/user-attachments/assets/3c954fec-6248-4b17-b928-356ec64ec8cb" />
+
 
 ## Сравнение
 
@@ -211,143 +163,16 @@ flowchart LR
 
 ## Sequence
 
-```mermaid
-sequenceDiagram
-    actor C as Клиент
-    participant A as Мобильное приложение
-    participant M as Монолитный backend
-    participant D as База данных
-    participant B as БКИ
-    participant E as Проверка занятости
-    participant R as Скоринг
-    participant O as Back-office
-    C->>A: Заполняет короткую анкету
-    A->>M: Отправляет заявку (API)
-    M->>D: Сохраняет заявку и статус
-    M-->>A: Заявка принята
-    A-->>C: Статус «На проверке»
-    Note over M,O: Фоновая обработка
-    M->>M: Начинает обработку заявки
-    M->>B: Проверяет кредитную историю (API)
-    B-->>M: Результат проверки
-    M->>E: Проверяет занятость (API)
-    E-->>M: Результат проверки
-    M->>R: Передает данные (API)
-    R-->>M: Предварительный результат
-    alt Автоматическое решение
-        M->>D: Сохраняет решение
-    else Требуется ручная проверка
-        M->>O: Передает заявку (API)
-        M->>D: Сохраняет статус «Ручная проверка»
-    end
-    Note over C,D: Просмотр результата
-    C->>A: Проверяет статус заявки
-    A->>M: Запрашивает статус (API)
-    M->>D: Получает данные заявки
-    D-->>M: Статус и результат
-    M-->>A: Возвращает данные
-    A-->>C: Показывает решение или статус
-```
+<img width="570" height="428" alt="image" src="https://github.com/user-attachments/assets/7e8463dc-6e47-4b66-91d6-05541de2cd33" />
+
+
 
 На диаграмме показано, как клиент отправляет короткую анкету и получает предварительное решение по кредиту. Система принимает заявку и выполняет проверки в фоновом режиме. Если заявка спорная, она передается на ручную проверку. Клиент может посмотреть результат или текущий статус заявки в приложении
 
 ### Sequence — уточненный вариант
+<img width="567" height="466" alt="image" src="https://github.com/user-attachments/assets/46b99b60-df39-4e5a-a687-5975871bdab9" />
 
-```mermaid
-sequenceDiagram
-    actor C as Клиент
-    participant A as Мобильное приложение
-    participant M as Монолитный backend
-    participant D as База данных
-    participant B as БКИ
-    participant E as Проверка занятости
-    participant R as Скоринг
-    participant O as Back-office
-    C->>A: Заполняет короткую анкету
-    A->>M: Данные анкеты (синхронный API)
-    M->>D: Сохраняет заявку, статус и задание
-    D-->>M: ID заявки
-    M-->>A: ID заявки, статус «На проверке»
-    A-->>C: Показывает статус заявки
-    Note over M,O: Фоновая обработка
-    M->>D: Получает задание на обработку
-    D-->>M: ID заявки и данные анкеты
-    M->>B: Данные клиента (синхронный API)
-    B-->>M: Результат проверки кредитной истории
-    M->>E: Данные клиента (синхронный API)
-    E-->>M: Результат проверки занятости
-    M->>R: Данные анкеты и проверок (синхронный API)
-    R-->>M: Предварительное решение
-    alt Автоматическое решение
-        M->>D: Сохраняет решение, сумму и статус
-        Note over M,D: Предварительное решение за 1–2 минуты
-    else Требуется ручная проверка
-        M->>O: ID заявки, данные для проверки (API)
-        M->>D: Статус «Ручная проверка»
-    end
-    Note over C,D: Просмотр результата
-    C->>A: Проверяет статус заявки
-    A->>M: ID заявки (синхронный API)
-    M->>D: Запрашивает статус и результат
-    D-->>M: Статус и предварительное решение
-    M-->>A: Статус и результат
-    A-->>C: Показывает решение или статус
-    Note over C,A: Решение предварительное. Условия кредита могут измениться.
-```
 
 ## ERD
+<img width="468" height="408" alt="image" src="https://github.com/user-attachments/assets/2e27cc27-1644-4cc3-9c26-6ea24a51cbe3" />
 
-```mermaid
-erDiagram
-    client ||--o{ credit_application : "подает"
-    credit_application ||--|| preliminary_decision : "решение"
-    credit_application ||--|| manual_review : "ручная проверка"
-    credit_application ||--o{ check_result : "результаты проверок"
-    credit_application ||--o{ processing_task : "задания"
-    client {
-        uuid id PK
-        timestamp created_at
-        timestamp updated_at
-    }
-    credit_application {
-        uuid id PK
-        uuid client_id FK
-        varchar status
-        jsonb questionnaire_data "nullable"
-        timestamp created_at
-        timestamp updated_at
-    }
-    preliminary_decision {
-        uuid id PK
-        uuid application_id FK
-        varchar status
-        numeric amount_min "nullable"
-        numeric amount_max "nullable"
-        timestamp created_at
-        timestamp updated_at
-    }
-    manual_review {
-        uuid id PK
-        uuid application_id FK
-        varchar status
-        varchar result "nullable"
-        timestamp created_at
-        timestamp updated_at
-    }
-    check_result {
-        uuid id PK
-        uuid application_id FK
-        varchar check_type
-        varchar status
-        timestamp checked_at "nullable"
-        timestamp created_at
-        timestamp updated_at
-    }
-    processing_task {
-        uuid id PK
-        uuid application_id FK
-        varchar status
-        timestamp created_at
-        timestamp updated_at
-    }
-```
